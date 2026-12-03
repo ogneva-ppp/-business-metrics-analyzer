@@ -1,12 +1,27 @@
 from datetime import date
 from decimal import Decimal
-from sqlalchemy import Date, ForeignKey, Numeric, String
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.database import Base
 
 
 class Sale(Base):
     __tablename__ = "sales"
+
+    __table_args__ = (
+        CheckConstraint(
+            "revenue > 0",
+            name="ck_sales_revenue_positive"
+        ),
+        CheckConstraint(
+            "cost >= 0",
+            name="ck_sales_cost_non_negative"
+        ),
+        CheckConstraint(
+            "orders_count >= 1",
+            name="ck_sales_orders_positive"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     sale_date: Mapped[date] = mapped_column(Date, nullable=False)
