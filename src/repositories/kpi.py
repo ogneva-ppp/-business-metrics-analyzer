@@ -1,5 +1,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.models.kpi import Kpi
 from src.repositories.base import AbstractRepository
@@ -45,15 +47,32 @@ class SqlKpiRepository(AbstractRepository[Kpi]):
         return self.session.execute(stmt).scalar_one_or_none()
 
     def upsert(self, metric: Kpi) -> None:
-        """Создание или обновление показателя KPI."""
+        """Атомарное создание или обновление KPI."""
 
-        existing = self.get_by_period_and_name(
-            metric.period,
-            metric.metric_name
+        dialect = self.session.get_bind().dialect.name
+
+        values = {
+            "period": metric.period,
+            "metric_name": metric.metric_name,
+            "value": metric.value
+        }
+
+        if dialect == "sqlite":
+            stmt = sqlite_insert(Kpi).values(**values)
+        elif dialect == "postgresql":
+            stmt = pg_insert(Kpi).values(**values)
+        else:
+            raise NotImplementedError(
+                f"Неподдерживаемая СУБД: {dialect}"
+            )
+
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["period", "metric_name"],
+            set_={
+                "value": stmt.excluded.value,
+                "calculated_at": func.now()
+            }
         )
 
-        if existing is not None:
-            existing.value = metric.value
-            existing.calculated_at = func.now()
-        else:
-            self.session.add(metric)
+        self.session.execute(stmt)
+        self.session.expire_all()
