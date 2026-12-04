@@ -2,7 +2,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Path as ApiPath, Query, Request, Response
+from fastapi import BackgroundTasks, FastAPI, Path as ApiPath, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from markdown import markdown
 
@@ -12,6 +12,7 @@ from src.services.manager_service import ManagerService
 from src.services.product_service import ProductData, ProductRead, ProductService
 from src.services.sale_service import SaleService
 from src.uow import UnitOfWork
+from src.worker.local_tasks import reserve_task, run_task, task_status
 
 
 app = FastAPI(title="Business Metrics Analyzer")
@@ -139,3 +140,18 @@ def get_monthly_kpi(month: Annotated[str, ApiPath(pattern=MONTH_PATTERN)]):
             metric.metric_name: metric.value
             for metric in uow.kpi.list_by_period(month)
         }
+
+
+@app.post("/kpi/recalculate/{month}", status_code=202)
+def recalculate_kpi_b1(
+    month: Annotated[str, ApiPath(pattern=MONTH_PATTERN)],
+    background: BackgroundTasks,
+):
+    task_id = reserve_task()
+    background.add_task(run_task, task_id, month)
+    return {"task_id": task_id}
+
+
+@app.get("/tasks/{task_id}")
+def get_kpi_task_status(task_id: str):
+    return task_status(task_id)
