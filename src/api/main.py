@@ -1,13 +1,15 @@
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Query, Request, Response
+from fastapi import FastAPI, Path as ApiPath, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from markdown import markdown
 
 from src.domain.exceptions import ConflictError, NotFoundError, ValidationError
 from src.schemas.sale import SaleCreate, SaleRead, SaleUpdate
 from src.services.manager_service import ManagerService
+from src.services.product_service import ProductData, ProductRead, ProductService
 from src.services.sale_service import SaleService
 from src.uow import UnitOfWork
 
@@ -15,6 +17,7 @@ from src.uow import UnitOfWork
 app = FastAPI(title="Business Metrics Analyzer")
 
 ANSWERS_FILE = Path(__file__).resolve().parents[2] / "docs" / "control_questions.md"
+MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 
 MENU = """
 <nav>
@@ -77,9 +80,7 @@ def create_sale(data: SaleCreate):
 
 
 @app.get("/sales", response_model=list[SaleRead])
-def list_sales(
-    month: Annotated[str, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")],
-):
+def list_sales(month: Annotated[str, Query(pattern=MONTH_PATTERN)]):
     return SaleService(UnitOfWork()).list_by_month(month)
 
 
@@ -103,3 +104,38 @@ def delete_sale(sale_id: int):
 def delete_manager(manager_id: int):
     ManagerService(UnitOfWork()).delete(manager_id)
     return Response(status_code=204)
+
+
+@app.post("/products", response_model=ProductRead, status_code=201)
+def create_product(data: ProductData):
+    return ProductService(UnitOfWork()).create(data)
+
+
+@app.get("/products", response_model=list[ProductRead])
+def list_products():
+    return ProductService(UnitOfWork()).list_all()
+
+
+@app.get("/products/{product_id}", response_model=ProductRead)
+def get_product(product_id: int):
+    return ProductService(UnitOfWork()).get(product_id)
+
+
+@app.put("/products/{product_id}", response_model=ProductRead)
+def update_product(product_id: int, data: ProductData):
+    return ProductService(UnitOfWork()).update(product_id, data)
+
+
+@app.delete("/products/{product_id}", status_code=204)
+def delete_product(product_id: int):
+    ProductService(UnitOfWork()).delete(product_id)
+    return Response(status_code=204)
+
+
+@app.get("/kpi/{month}", response_model=dict[str, Decimal])
+def get_monthly_kpi(month: Annotated[str, ApiPath(pattern=MONTH_PATTERN)]):
+    with UnitOfWork() as uow:
+        return {
+            metric.metric_name: metric.value
+            for metric in uow.kpi.list_by_period(month)
+        }
