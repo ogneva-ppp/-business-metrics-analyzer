@@ -7,6 +7,7 @@ from markdown import markdown
 
 from src.domain.exceptions import ConflictError, NotFoundError, ValidationError
 from src.schemas.sale import SaleCreate, SaleRead, SaleUpdate
+from src.services.manager_service import ManagerService
 from src.services.sale_service import SaleService
 from src.uow import UnitOfWork
 
@@ -95,4 +96,10 @@ def update_sale(sale_id: int, data: SaleUpdate):
 @app.delete("/sales/{sale_id}", status_code=204)
 def delete_sale(sale_id: int):
     SaleService(UnitOfWork()).delete(sale_id)
+    return Response(status_code=204)
+
+
+@app.delete("/managers/{manager_id}", status_code=204)
+def delete_manager(manager_id: int):
+    ManagerService(UnitOfWork()).delete(manager_id)
     return Response(status_code=204)
