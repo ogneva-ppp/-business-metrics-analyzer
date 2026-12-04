@@ -1,8 +1,15 @@
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Query, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from markdown import markdown
+
+from src.domain.exceptions import ConflictError, NotFoundError, ValidationError
+from src.schemas.sale import SaleCreate, SaleRead, SaleUpdate
+from src.services.sale_service import SaleService
+from src.uow import UnitOfWork
+
 
 app = FastAPI(title="Business Metrics Analyzer")
 
@@ -33,13 +40,59 @@ def render_page(title: str, content: str) -> str:
 </html>"""
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home():
     return render_page("Главная", "<h1>Business Metrics Analyzer</h1>")
 
 
-@app.get("/answers", response_class=HTMLResponse)
+@app.get("/answers", response_class=HTMLResponse, include_in_schema=False)
 def answers():
     source = ANSWERS_FILE.read_text(encoding="utf-8")
     content = markdown(source, extensions=["tables"])
     return render_page("Ответы на вопросы", content)
+
+
+@app.exception_handler(NotFoundError)
+async def not_found_handler(request: Request, error: NotFoundError):
+    return JSONResponse(status_code=404, content={"detail": str(error)})
+
+
+@app.exception_handler(ValidationError)
+async def validation_handler(request: Request, error: ValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": str(error), "field": error.field},
+    )
+
+
+@app.exception_handler(ConflictError)
+async def conflict_handler(request: Request, error: ConflictError):
+    return JSONResponse(status_code=409, content={"detail": str(error)})
+
+
+@app.post("/sales", response_model=SaleRead, status_code=201)
+def create_sale(data: SaleCreate):
+    return SaleService(UnitOfWork()).create(data)
+
+
+@app.get("/sales", response_model=list[SaleRead])
+def list_sales(
+    month: Annotated[str, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")],
+):
+    return SaleService(UnitOfWork()).list_by_month(month)
+
+
+@app.get("/sales/{sale_id}", response_model=SaleRead)
+def get_sale(sale_id: int):
+    return SaleService(UnitOfWork()).get(sale_id)
+
+
+@app.put("/sales/{sale_id}", response_model=SaleRead)
+def update_sale(sale_id: int, data: SaleUpdate):
+    return SaleService(UnitOfWork()).update(sale_id, data)
+
+
+@app.delete("/sales/{sale_id}", status_code=204)
+def delete_sale(sale_id: int):
+    SaleService(UnitOfWork()).delete(sale_id)
+    return Response(status_code=204)
