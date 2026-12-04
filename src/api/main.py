@@ -139,3 +139,42 @@ def get_monthly_kpi(month: Annotated[str, ApiPath(pattern=MONTH_PATTERN)]):
             metric.metric_name: metric.value
             for metric in uow.kpi.list_by_period(month)
         }
+@app.post("/kpi/recalculate/{month}", status_code=202)
+def recalculate_kpi_a1(month: Annotated[str, ApiPath(pattern=MONTH_PATTERN)]):
+    from kombu.exceptions import OperationalError
+    from redis.exceptions import RedisError
+
+    from src.worker.celery_app import recalculate_kpi
+
+    try:
+        task = recalculate_kpi.delay(month)
+    except (OperationalError, RedisError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Очередь задач недоступна"},
+        )
+
+    return {"task_id": task.id}
+
+
+@app.get("/tasks/{task_id}")
+def get_kpi_task_status(task_id: str):
+    from redis.exceptions import RedisError
+
+    from src.worker.celery_app import celery_app
+
+    try:
+        task = celery_app.AsyncResult(task_id)
+        status = task.state
+
+        if status == "SUCCESS":
+            return {"status": status, **task.result}
+        if status == "FAILURE":
+            return {"status": status, "error": "Не удалось пересчитать KPI"}
+
+        return {"status": status}
+    except RedisError:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Хранилище статусов недоступно"},
+        )
