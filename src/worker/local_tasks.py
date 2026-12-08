@@ -3,6 +3,13 @@ import logging
 from threading import Lock
 from time import perf_counter_ns
 from uuid import uuid4
+from sqlalchemy.exc import OperationalError
+from tenacity import (
+    retry,
+    stop_after_attempt,
+    wait_exponential,
+    retry_if_exception_type,
+)
 
 from src.domain.exceptions import NotFoundError
 from src.services.kpi_service import KpiService
@@ -20,13 +27,21 @@ def reserve_task() -> str:
         jobs[task_id] = {"status": "PENDING"}
     return task_id
 
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, max=4),
+    retry=retry_if_exception_type(OperationalError),
+    reraise=True,
+)
+def calculate_with_retry(month: str):
+    return KpiService(UnitOfWork()).calculate_for_month(month)
 
 def run_task(task_id: str, month: str) -> None:
     with lock:
         jobs[task_id] = {"status": "STARTED"}
 
     try:
-        metrics = KpiService(UnitOfWork()).calculate_for_month(month)
+        metrics = calculate_with_retry(month)
         result = {
             "status": "SUCCESS",
             "result": {name: str(value) for name, value in metrics.items()},
