@@ -109,3 +109,34 @@ python -m uvicorn src.api.main:app
 - [А2 · Полина](https://github.com/ogneva-ppp/-business-metrics-analyzer/tree/feature/variant-a-polina)
 - [Б1 · Настя](https://github.com/ogneva-ppp/-business-metrics-analyzer/tree/feature/variant-b-nastya)
 - [Б2 · Эля](https://github.com/ogneva-ppp/-business-metrics-analyzer/tree/feature/variant-b-elya)
+
+## Итоговый отчёт по ПЗ № 6
+
+- [Общий отчёт по практическому занятию № 6](docs/practice_06_report.md)
+- [Документация фоновых задач — вариант А1](docs/services/background_tasks.md)
+
+### Результаты финального тестирования
+
+Тестирование проведено 11.12.2026 в ветке `feature/lab6-submission`.
+
+| Показатель | Результат |
+|---|---:|
+| Количество тестов | 32 |
+| Успешно пройдено | 32 |
+| Провалено тестов | 0 |
+| Общее покрытие кода | 89% |
+| Покрытие Celery Worker | 100% |
+| Время тестирования | 66,95 с |
+
+Команда для воспроизведения результатов:
+
+    python -m pytest -v --cov=src --cov-report=term-missing --cov-report=html
+
+### Участники команды
+
+- Миньковская К. М. — вариант А1
+- Огнева П. А. — вариант А2
+- Якимовская А. А. — вариант Б1
+- Фоменко Э. Г. — вариант Б2
+
+[Итоговый Pull Request № 10](https://github.com/ogneva-ppp/-business-metrics-analyzer/pull/10)
