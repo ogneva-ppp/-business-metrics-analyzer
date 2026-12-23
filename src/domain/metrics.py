@@ -1,20 +1,21 @@
 import math
 
+def _validate_parameter(value: float, name: str) -> None:
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(
+            f"{name} must be finite and non-negative"
+        )
 
 def calculate_ltv(
     average_order_value: float,
     purchase_frequency: float,
     customer_lifetime: float
 ) -> float:
+    """Calculate Customer Lifetime Value."""
 
-    if not math.isfinite(average_order_value) or average_order_value < 0:
-        raise ValueError("average_order_value must be finite and non-negative")
-
-    if not math.isfinite(purchase_frequency) or purchase_frequency < 0:
-        raise ValueError("purchase_frequency must be finite and non-negative")
-
-    if not math.isfinite(customer_lifetime) or customer_lifetime < 0:
-        raise ValueError("customer_lifetime must be finite and non-negative")
+    _validate_parameter(average_order_value, "average_order_value")
+    _validate_parameter(purchase_frequency, "purchase_frequency")
+    _validate_parameter(customer_lifetime, "customer_lifetime")
 
     return (
         average_order_value
