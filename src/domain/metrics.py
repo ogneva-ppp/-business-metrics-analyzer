@@ -3,4 +3,8 @@ def calculate_ltv(
     purchase_frequency: float,
     customer_lifetime: float
 ) -> float:
-    raise NotImplementedError("LTV calculation is not implemented")
+    return (
+        average_order_value
+        * purchase_frequency
+        * customer_lifetime
+    )
